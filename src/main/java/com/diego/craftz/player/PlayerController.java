@@ -13,7 +13,7 @@ import com.jme3.math.Quaternion;
 import com.jme3.math.Vector3f;
 
 /**
- * Controla al jugador en primera persona: movimiento, salto y gravedad simple.
+ * Controla al jugador en primera persona: movimiento, salto, gravedad y colisión con bloques.
  */
 public class PlayerController {
 
@@ -22,6 +22,7 @@ public class PlayerController {
     private static final float JUMP_FORCE = 9f;
     private static final float EYE_HEIGHT = 1.7f;
     private static final float MOUSE_SENSITIVITY = 1.2f;
+    private static final float RADIUS = 0.3f;
 
     private final SimpleApplication app;
     private final World world;
@@ -44,6 +45,11 @@ public class PlayerController {
     public void spawn(Vector3f start) {
         this.position.set(start);
         app.getCamera().setLocation(position.add(0, EYE_HEIGHT, 0));
+    }
+
+    /** Posición de los pies del jugador. */
+    public Vector3f getPosition() {
+        return position;
     }
 
     private void setupInput() {
@@ -135,7 +141,33 @@ public class PlayerController {
 
         if (move.lengthSquared() > 0) {
             move.normalizeLocal().multLocal(WALK_SPEED * tpf);
-            position.addLocal(move.x, 0, move.z);
+
+            // Se mueve por ejes separados para poder deslizarse junto a una pared.
+            float nx = position.x + move.x;
+            if (!isBlocked(nx, position.z)) {
+                position.x = nx;
+            }
+            float nz = position.z + move.z;
+            if (!isBlocked(position.x, nz)) {
+                position.z = nz;
+            }
         }
+    }
+
+    /** True si el cuerpo del jugador en (x, z) choca con un bloque sólido. */
+    private boolean isBlocked(float x, float z) {
+        int baseY = FastMath.floor(position.y);
+        for (int i = 0; i < 4; i++) {
+            float ox = (i & 1) == 0 ? -RADIUS : RADIUS;
+            float oz = (i & 2) == 0 ? -RADIUS : RADIUS;
+            int cx = FastMath.floor(x + ox);
+            int cz = FastMath.floor(z + oz);
+            for (int dy = 0; dy <= 1; dy++) {
+                if (world.getBlock(cx, baseY + dy, cz).isSolid()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

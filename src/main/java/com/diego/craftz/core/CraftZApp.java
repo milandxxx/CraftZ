@@ -1,12 +1,13 @@
 package com.diego.craftz.core;
 
-import com.diego.craftz.world.World;
 import com.jme3.app.SimpleApplication;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
 import com.jme3.light.DirectionalLight;
 import com.jme3.light.AmbientLight;
 import com.jme3.system.AppSettings;
+import com.diego.craftz.world.World;
+import com.diego.craftz.player.PlayerController;
 
 /**
  * Aplicación principal de CraftZ (jMonkeyEngine).

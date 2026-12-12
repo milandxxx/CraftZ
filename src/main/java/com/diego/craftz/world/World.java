@@ -25,6 +25,7 @@ public class World {
     private final AssetManager assetManager;
     private final TerrainGenerator generator;
     private final Map<String, Chunk> chunks = new HashMap<>();
+    private final Map<String, Node> chunkNodes = new HashMap<>();
     private final Map<BlockType, Material> materials = new HashMap<>();
 
     public World(Node rootNode, AssetManager assetManager) {
@@ -87,6 +88,7 @@ public class World {
     private void buildMesh(Chunk chunk, String key) {
         Node chunkNode = new Node("chunk_" + key);
         worldNode.attachChild(chunkNode);
+        chunkNodes.put(key, chunkNode);
 
         for (BlockType type : BlockType.values()) {
             if (type == BlockType.AIR) {
@@ -99,6 +101,54 @@ public class World {
             Geometry geo = new Geometry(type.name() + "_" + key, mesh);
             geo.setMaterial(materials.get(type));
             chunkNode.attachChild(geo);
+        }
+    }
+
+    /** Vuelve a construir la malla de un chunk que cambió. */
+    private void rebuildChunk(int cx, int cz) {
+        String key = key(cx, cz);
+        Chunk chunk = chunks.get(key);
+        if (chunk == null) {
+            return;
+        }
+        Node old = chunkNodes.remove(key);
+        if (old != null) {
+            old.removeFromParent();
+        }
+        buildMesh(chunk, key);
+    }
+
+    /**
+     * Cambia un bloque en coordenadas del mundo y actualiza la malla afectada.
+     * Si el bloque está en el borde del chunk, también se actualiza el vecino.
+     */
+    public void setBlock(int wx, int wy, int wz, BlockType type) {
+        int cx = Math.floorDiv(wx, Chunk.SIZE_X);
+        int cz = Math.floorDiv(wz, Chunk.SIZE_Z);
+        Chunk chunk = chunks.get(key(cx, cz));
+        if (chunk == null) {
+            return;
+        }
+
+        int lx = Math.floorMod(wx, Chunk.SIZE_X);
+        int lz = Math.floorMod(wz, Chunk.SIZE_Z);
+        if (!chunk.inBounds(lx, wy, lz)) {
+            return;
+        }
+        chunk.set(lx, wy, lz, type);
+
+        rebuildChunk(cx, cz);
+        if (lx == 0) {
+            rebuildChunk(cx - 1, cz);
+        }
+        if (lx == Chunk.SIZE_X - 1) {
+            rebuildChunk(cx + 1, cz);
+        }
+        if (lz == 0) {
+            rebuildChunk(cx, cz - 1);
+        }
+        if (lz == Chunk.SIZE_Z - 1) {
+            rebuildChunk(cx, cz + 1);
         }
     }
 
